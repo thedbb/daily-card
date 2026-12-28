@@ -65,6 +65,25 @@ dialog p{font-size:14px;line-height:1.4;margin-bottom:8px}
 textarea{width:100%;height:130px;font:16px ui-monospace,monospace;padding:6px;user-select:text;-webkit-user-select:text}
 .row{display:flex;gap:8px;margin-top:10px}
 .row button{flex:1;border:1px solid var(--brass);padding:10px 4px;font-size:14px}
+#range{background:none;min-height:40px}
+.sub{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.sub button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border:1px solid var(--green);background:var(--cell);font-weight:600;font-size:13px;color:var(--green)}
+.sub svg{width:30px;height:32px}
+.sub button[aria-pressed=true]{background:var(--green);color:var(--ivory)}
+.stats{margin-top:14px;border-block:3px double var(--brass);padding:8px 0;text-align:center}
+.streaks{display:grid;grid-template-columns:repeat(3,1fr)}
+.streaks div+div{border-left:1px solid var(--rule)}
+.streaks b{display:block;font:400 34px P,J,sans-serif}
+.streaks span,.totals,.hint{font-size:12px;font-weight:600;letter-spacing:.06em}
+.totals{margin-top:6px;color:var(--brass)}
+.reading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;margin-bottom:4px;background:var(--cell);border:1px solid var(--rule);font-size:14px}
+.reading button{color:var(--wine);min-width:52px;min-height:32px}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fields label{font:600 11px J,sans-serif;margin:0 0 6px}
+input{width:100%;height:42px;font:16px J,system-ui,sans-serif;color:var(--ink);background:var(--cell);border:1px solid var(--brass);border-radius:0;padding:4px 8px;margin-top:3px;-webkit-appearance:none;appearance:none;user-select:text;-webkit-user-select:text}
+.row .primary{background:var(--ink);color:var(--ivory)}
+.row label.pick{font:400 14px J,sans-serif;letter-spacing:0;text-transform:none;text-align:center;flex:1;border:1px solid var(--brass);padding:10px 4px;margin:0;cursor:pointer}
+.hint{font-weight:400;margin-top:6px;text-align:center}
 </style>
 </head>
 <body>
@@ -73,16 +92,38 @@ textarea{width:100%;height:130px;font:16px ui-monospace,monospace;padding:6px;us
 <h1>DBB Tracker</h1>
 </header>
 <div class="tabs"><button id="dayTab">Day</button><button id="gridTab">4 weeks</button></div>
-<nav><button id="older" aria-label="Earlier">&#8249;</button><span id="range" aria-live="polite"></span><button id="newer" aria-label="Later">&#8250;</button></nav>
+<nav><button id="older" aria-label="Earlier">&#8249;</button><button id="range" aria-live="polite" style="width:auto;color:var(--ink)"></button><button id="newer" aria-label="Later">&#8250;</button></nav>
 <main id="dayView">
 <div class="acts" id="acts"></div>
+<div class="sub" id="types" hidden></div>
+<div class="stats"><div class="streaks" id="streaks"></div><p class="totals" id="totals"></p></div>
 <button id="skip"></button>
 <label for="note">Notes</label>
 <textarea id="note" placeholder="What was going on today?"></textarea>
+<label>Pulse &amp; pressure</label>
+<div id="readings"></div>
+<div class="fields">
+<label>SYS<input id="sys" inputmode="numeric" maxlength="3"></label>
+<label>DIA<input id="dia" inputmode="numeric" maxlength="3"></label>
+<label>PULSE<input id="pul" inputmode="numeric" maxlength="3"></label>
+</div>
+<div class="fields" style="grid-template-columns:1fr 2fr">
+<label>TIME<input id="tm" type="time"></label>
+<label>CONTEXT<input id="ctx" placeholder="e.g. after a walk"></label>
+</div>
+<div class="row"><label class="pick" id="pick">Read from photo<input id="photo" type="file" accept="image/*" hidden></label><button id="addReading" class="primary">Save reading</button></div>
+<p class="hint" id="vmsg" role="status"></p>
 </main>
 <main id="gridView" hidden><div class="grid" id="grid"></div></main>
 <p id="warn" hidden>This browser isn't saving data. Marks will be lost when you close the page.</p>
-<footer><button id="todayBtn">Go to today</button><button id="backupBtn">Backup</button></footer>
+<footer><button id="todayBtn">Go to today</button><button id="backupBtn">Backup</button><button id="syncBtn">Sheet sync</button></footer>
+<p class="hint" id="syncState" role="status"></p>
+<dialog id="sdlg">
+<p>Paste your Apps Script web app address. It stays on this phone.</p>
+<input id="url" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+<p id="smsg" role="status"></p>
+<div class="row"><button id="connect">Connect</button><button id="syncNow">Sync now</button><button id="sclose">Close</button></div>
+</dialog>
 <dialog id="dlg">
 <p>Copy this text and keep it in Notes. To restore, paste a saved copy here and tap Restore. Restoring adds to what is here and removes nothing.</p>
 <textarea id="box" aria-label="Backup text"></textarea>
@@ -100,13 +141,33 @@ const ACTS=[
 ];
 const $=id=>document.getElementById(id);
 const valid=k=>/^\d{4}-\d\d-\d\d$/.test(k);
-let data={},canSave=true;
-// Each day is {a:[marks],n:note,s:skipped}. Version 1 saved only the array of marks.
-const clean=v=>{const o=Array.isArray(v)?{a:v}:v||{};return{a:ACTS.map(x=>x[0]).filter(x=>Array.isArray(o.a)&&o.a.includes(x)),n:typeof o.n==='string'?o.n:'',s:o.s===true}};
+const TYPES=[
+ ['run','Run',svg('<circle cx="15" cy="4" r="2.500"/><path d="m13 8-3 7 5 4-2 6M10 15l-3 5H2M13 8l4 5h5M13 8l-6 2-2 4"/>')],
+ ['swim','Swim',svg('<circle cx="17" cy="7" r="2.500"/><path d="m4 13 6-7 5 8M1 18l4-2 5 3 5-3 4 3 4-2M1 23l4-2 5 3 5-3 4 3 4-2"/>')],
+ ['bike','Bike',svg('<circle cx="5" cy="18" r="4.500"/><circle cx="19" cy="18" r="4.500"/><path d="m5 18 5-8h7l2 8M10 10l3 8H5M8 7h4M17 10l-1-4h3"/>')]
+];
+let data={},canSave=true,broken=false;
+// Each day is {a:[marks],n:note,s:skipped,t:workout types,v:readings}.
+// Older saves (a bare array, or no t and v) are still read. Never rename KEY.
+const clean=v=>{const o=Array.isArray(v)?{a:v}:v||{},pick=(all,x)=>all.map(y=>y[0]).filter(y=>Array.isArray(x)&&x.includes(y));
+ return{a:pick(ACTS,o.a),n:typeof o.n==='string'?o.n:'',s:o.s===true,t:pick(TYPES,o.t),v:Array.isArray(o.v)?o.v.filter(r=>r&&r.id):[]}};
 const get=k=>clean(data[k]);
-function put(k,v){v.a.length||v.n||v.s?data[k]=v:delete data[k];save()}
-function load(){try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){canSave=false}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data));canSave=true}catch(e){canSave=false}}
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){canSave=false}};
+const read=k=>{try{return localStorage.getItem(k)}catch(e){canSave=false;return null}};
+let dirty=new Set(),timer;
+try{dirty=new Set(JSON.parse(read('dbb-dirty'))||[])}catch(e){}
+const saveDirty=()=>store('dbb-dirty',JSON.stringify([...dirty]));
+function put(k,v){
+ if(broken)return;
+ v.a.length||v.n||v.s||v.t.length||v.v.length?data[k]=v:delete data[k];
+ save();dirty.add(k);saveDirty();clearTimeout(timer);timer=setTimeout(sync,2500);
+}
+function load(){
+ const raw=read(KEY);
+ try{data=JSON.parse(raw)||{};broken=false;if(raw&&!read(KEY+'-before-v3'))store(KEY+'-before-v3',raw)}
+ catch(e){broken=true;canSave=false}
+}
+function save(){if(broken)return;try{localStorage.setItem(KEY,JSON.stringify(data));canSave=true}catch(e){canSave=false}}
 const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
 const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
@@ -115,11 +176,108 @@ const at=k=>new Date(k+'T12:00');
 const monday=d=>add(d,-((d.getDay()+6)%7));
 // Weeks between the current week and the week holding the selected day.
 const page=()=>Math.max(0,Math.floor(Math.round((monday(today)-monday(at(sel)))/6048e5)/4));
+// A skipped day neither adds to a streak nor breaks it. An unmarked today doesn't break it yet.
+function streak(ids){
+ const hit=r=>ids.some(i=>r.a.includes(i)),first=Object.keys(data).sort()[0];
+ let d=today,n=0;
+ if(!hit(get(key(d))))d=add(d,-1);
+ for(;first&&key(d)>=first;d=add(d,-1)){const r=get(key(d));if(hit(r))n++;else if(!r.s)break}
+ return n;
+}
+let draft='',armed='';
+const F=['sys','dia','pul','ctx','tm'];
+function extras(v,future){
+ $('types').hidden=!v.a.includes('full');
+ $('types').replaceChildren(...TYPES.map(([id,name,icon])=>{
+  const b=document.createElement('button');
+  b.setAttribute('aria-pressed',v.t.includes(id));b.innerHTML=icon+name;
+  b.onclick=()=>{load();const d=get(sel);d.t=d.t.includes(id)?d.t.filter(x=>x!==id):[...d.t,id];put(sel,d);render()};
+  return b;
+ }));
+ $('streaks').innerHTML=[['Booze-free',['booze']],['Meditation',['med']],['Workout',['full','mini']]].map(([n,i])=>`<div><b>${streak(i)}</b><span>${n} streak</span></div>`).join('');
+ $('totals').textContent='All time: '+TYPES.map(([id,name])=>name+' '+Object.keys(data).filter(k=>{const r=get(k);return r.a.includes('full')&&r.t.includes(id)}).length).join(' · ');
+ if(draft!==sel){draft=sel;F.forEach(i=>$(i).value='');$('vmsg').textContent='';if(sel===key(today))$('tm').value=new Date().toTimeString().slice(0,5)}
+ $('readings').replaceChildren(...v.v.map(r=>{
+  const row=document.createElement('div'),t=document.createElement('span'),x=document.createElement('button');
+  row.className='reading';
+  t.textContent=[r.tm,r.sys?r.sys+'/'+r.dia:'',r.pul?'pulse '+r.pul:'',r.c].filter(Boolean).join('  ·  ');
+  x.textContent=armed===r.id?'Sure?':'Delete';
+  x.onclick=()=>{if(armed!==r.id){armed=r.id;render();return}load();const d=get(sel);d.v=d.v.filter(y=>y.id!==r.id);put(sel,d);render()};
+  row.append(t,x);return row;
+ }));
+ $('addReading').disabled=future;
+ $('pick').style.display=read('dbb-url')?'':'none';
+}
+const time12=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return`${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
+function addReading(){
+ const n=i=>{const x=Number($(i).value.trim());return Number.isInteger(x)?x:0},sys=n('sys'),dia=n('dia'),pul=n('pul'),ok=(x,a,b)=>x>=a&&x<=b;
+ const bp=ok(sys,50,260)&&ok(dia,30,180),noBp=!$('sys').value&&!$('dia').value,hr=ok(pul,25,230),noHr=!$('pul').value;
+ if(!((bp||noBp)&&(hr||noHr)&&(bp||hr))){$('vmsg').textContent='Check the numbers. Pressure needs both SYS and DIA.';return}
+ load();const d=get(sel);
+ d.v.push({id:sel+'_'+Date.now(),tm:time12($('tm').value),sys:bp?sys:'',dia:bp?dia:'',pul:hr?pul:'',c:$('ctx').value.trim()});
+ put(sel,d);draft='';render();$('vmsg').textContent='Saved.';
+}
+
+// Google Sheet connection
+async function call(body){
+ const url=read('dbb-url');
+ const r=await fetch(url,{method:'POST',body:JSON.stringify(body)});
+ const j=await r.json();
+ if(!j.ok)throw new Error(j.error||'The script reported an error');
+ return j;
+}
+let busy=false;
+const state=t=>$('syncState').textContent=t;
+async function sync(){
+ if(busy||broken||!read('dbb-url')||!dirty.size)return;
+ busy=true;
+ const sent=Object.fromEntries([...dirty].map(k=>[k,get(k)]));
+ let ok=false;
+ try{
+  await call({action:'sync',days:sent});ok=true;
+  for(const k in sent)if(JSON.stringify(get(k))===JSON.stringify(sent[k]))dirty.delete(k);
+  saveDirty();state('Sheet up to date');
+ }catch(e){state(dirty.size+' day(s) waiting to reach the sheet')}
+ busy=false;
+ if(ok&&dirty.size)sync();
+}
+function merge(inc){
+ load();
+ for(const [k,v] of Object.entries(inc)){
+  const x=get(k),y=clean(v);
+  put(k,clean({a:[...x.a,...y.a],n:x.n.includes(y.n)?x.n:[x.n,y.n].filter(Boolean).join('\n'),s:x.s||y.s,t:[...x.t,...y.t],v:[...new Map([...y.v,...x.v].map(r=>[r.id,r])).values()]}));
+ }
+}
+async function connect(){
+ const url=$('url').value.trim();
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){$('smsg').textContent='That address should start with https://script.google.com and end in /exec';return}
+ store('dbb-url',url);$('smsg').textContent='Connecting...';
+ try{
+  merge((await call({action:'pull'})).days);
+  Object.keys(data).forEach(k=>dirty.add(k));saveDirty();await sync();render();
+  $('smsg').textContent='Connected.';
+ }catch(e){$('smsg').textContent='Could not connect: '+e.message}
+}
+async function readPhoto(file){
+ if(!file)return;
+ const forDay=sel;$('vmsg').textContent='Reading photo...';
+ try{
+  const img=await createImageBitmap(file),k=Math.min(1,1200/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const j=await call({action:'read',image:c.toDataURL('image/jpeg',.85).split(',')[1]});
+  if(forDay!==sel)return;
+  $('sys').value=j.sys||'';$('dia').value=j.dia||'';$('pul').value=j.pul||'';
+  $('vmsg').textContent='Check these against the monitor, then tap Save reading.';
+ }catch(e){$('vmsg').textContent="Couldn't read it: "+e.message+'. Type the numbers instead.'}
+}
+
 function render(){
  const day=view==='day',o={month:'short',day:'numeric'},s=at(sel),v=get(sel),future=sel>key(today);
  $('dayView').hidden=!day;$('gridView').hidden=day;
  $('dayTab').setAttribute('aria-pressed',day);$('gridTab').setAttribute('aria-pressed',!day);
  if(day){
+  extras(v,future);
+  $('todayBtn').hidden=true;
   $('range').textContent=(sel===key(today)?'Today, ':fmt(s,{weekday:'short'})+', ')+fmt(s,o);
   $('newer').disabled=false;
   $('acts').replaceChildren(...ACTS.map(([id,name,icon])=>{
@@ -133,6 +291,7 @@ function render(){
   $('skip').textContent=v.s?'Day skipped. Tap to undo':'Skip this day';
   if($('note').value!==v.n)$('note').value=v.n;
  }else{
+  $('todayBtn').hidden=false;
   const start=add(monday(today),-21-28*page()),g=$('grid');
   g.innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dow">${d}</div>`).join('');
   for(let i=0;i<28;i++){
@@ -169,15 +328,19 @@ $('restore').onclick=()=>{
  try{
   const inc=JSON.parse($('box').value);
   if(!inc||typeof inc!=='object'||Array.isArray(inc)||!Object.entries(inc).every(([k,v])=>valid(k)&&v&&typeof v==='object'))throw 0;
-  load();
-  for(const [k,v] of Object.entries(inc)){
-   const x=get(k),y=clean(v);
-   put(k,clean({a:[...x.a,...y.a],n:x.n.includes(y.n)?x.n:[x.n,y.n].filter(Boolean).join('\n'),s:x.s||y.s}));
-  }
+  merge(inc);
   render();$('msg').textContent='Restored.';
  }catch(e){$('msg').textContent="That isn't a valid backup."}
 };
-load();render();
+$('range').onclick=()=>{if(view==='day')goToday()};
+$('addReading').onclick=addReading;
+$('photo').onchange=e=>{readPhoto(e.target.files[0]);e.target.value=''};
+$('syncBtn').onclick=()=>{$('url').value=read('dbb-url')||'';$('smsg').textContent='';$('sdlg').showModal()};
+$('sclose').onclick=()=>{$('sdlg').close();render()};
+$('connect').onclick=connect;
+$('syncNow').onclick=async()=>{if(!read('dbb-url')){$('smsg').textContent='Connect first.';return}Object.keys(data).forEach(k=>dirty.add(k));await sync();$('smsg').textContent=dirty.size?'Not synced. Check your connection.':'Synced.'};
+window.addEventListener('online',sync);
+load();render();sync();
 if('serviceWorker' in navigator&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
