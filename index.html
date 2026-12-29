@@ -104,6 +104,11 @@ input{width:100%;height:42px;font:16px J,system-ui,sans-serif;color:var(--ink);b
 #gridStats[hidden]{display:none}
 main{touch-action:pan-y}
 [hidden]{display:none!important}
+html,body{transition:background-color .2s}
+html.alt{background:#d5e3df}
+.day .why{position:absolute;top:50%;left:50%;transform:translate(-50%,-30%);width:30px;height:30px;border-radius:50%;background:#f4eedf;border:1px solid #6f6a5e;display:flex;align-items:center;justify-content:center;color:#14233b}
+.day .why svg{width:19px;height:21px}
+.day.reasoned .marks{visibility:hidden}
 </style>
 </head>
 <body>
@@ -361,9 +366,9 @@ function render(){
   g.innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dow">${d}</div>`).join('');
   for(let i=0;i<28;i++){
    const d=add(start,i),k=key(d),r=get(k),b=document.createElement('button');
-   b.className='day'+(k===key(today)?' today':'')+(k>key(today)?' future':'')+(r.s?' skipped':'')+(r.n?' noted':'');
+   b.className='day'+(k===key(today)?' today':'')+(k>key(today)?' future':'')+(r.s?' skipped':'')+(r.r?' reasoned':'')+(r.n?' noted':'');
    b.setAttribute('aria-label',[fmt(d,{weekday:'long',month:'long',day:'numeric'}),...ACTS.filter(a=>r.a.includes(a[0])).map(a=>a[1]),r.s?'skipped':'',r.s&&r.r?(r.o||REASONS.find(x=>x[0]===r.r)[1]):'',r.n?'has a note':''].filter(Boolean).join(', '));
-   b.innerHTML=`<span class="num">${i===0||d.getDate()===1?`<b>${fmt(d,{month:'short'})}</b>`:''}${d.getDate()}</span><span class="marks">${ACTS.map(([id,,svg])=>`<span style="color:var(--${id})">${r.a.includes(id)?svg:''}</span>`).join('')}</span>`;
+   b.innerHTML=`<span class="num">${i===0||d.getDate()===1?`<b>${fmt(d,{month:'short'})}</b>`:''}${d.getDate()}</span><span class="marks">${ACTS.map(([id,,svg])=>`<span style="color:var(--${id})">${r.a.includes(id)?svg:''}</span>`).join('')}</span>`+(r.r?`<span class="why">${REASONS.find(x=>x[0]===r.r)[2]}</span>`:'');
    b.onclick=()=>{sel=k;view='day';render()};
    g.append(b);
   }
@@ -371,6 +376,9 @@ function render(){
   $('newer').disabled=page()===0;
  }
  if(day)cover(v);
+ const alt=day&&Math.abs(Math.round((s-today)/864e5))%2===1;
+ document.documentElement.classList.toggle('alt',alt);
+ document.querySelector('meta[name=theme-color]').content=alt?'#d5e3df':'#f4eedf';
  $('gridStats').hidden=day;
  stats();
  $('warn').hidden=canSave;
@@ -388,13 +396,13 @@ $('gridTab').onclick=()=>{view='grid';render()};
 $('skip').onclick=askWhy;
 $('whyCancel').onclick=()=>$('why').close();
 $('otherSave').onclick=()=>{$('why').close();setSkip(true,'other',$('other').value.trim())};
-// Swipe left for the next day, right for the previous one.
+// Swipe left to go forward, right to go back: one day, or four weeks in the calendar.
 let from=null;
-document.addEventListener('touchstart',e=>{from=view==='day'&&e.touches.length===1&&!e.target.closest('input,textarea,dialog')?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+document.addEventListener('touchstart',e=>{from=e.touches.length===1&&!e.target.closest('input,textarea,dialog')?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
 document.addEventListener('touchend',e=>{
  if(!from)return;
  const dx=e.changedTouches[0].clientX-from[0],dy=e.changedTouches[0].clientY-from[1];from=null;
- if(Math.abs(dx)>60&&Math.abs(dx)>1.700*Math.abs(dy)){document.activeElement.blur();step(dx<0?1:-1)}
+ if(Math.abs(dx)>60&&Math.abs(dx)>1.700*Math.abs(dy)){if(view==='grid'&&dx<0&&page()===0)return;document.activeElement.blur();step(dx<0?1:-1)}
 },{passive:true});
 document.addEventListener('touchcancel',()=>{from=null},{passive:true});
 $('note').oninput=()=>{const d=get(sel);d.n=$('note').value;put(sel,d);$('warn').hidden=canSave};
