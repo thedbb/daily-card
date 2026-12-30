@@ -86,7 +86,7 @@ input{width:100%;height:42px;font:16px var(--ui);color:var(--ink);background:var
 .day.skipped.today{border:2px solid var(--brass)}
 .day.skipped .marks{opacity:.45}
 #card{position:relative}
-#card.off #acts,#card.off #types{filter:grayscale(1);opacity:.5}
+#card.off #acts,#card.off #types,#card.off #dist{filter:grayscale(1);opacity:.5}
 #cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(206,201,188,.9);border:3px double #6f6a5e;color:#35332d;text-align:center;padding:12px}
 #cover[hidden]{display:none}
 #cover svg{width:64px;height:70px}
@@ -138,6 +138,10 @@ dialog p{font-size:16px}
 #hist li.now{background:var(--cell);font-weight:600}
 #hist li .stars{display:block;line-height:0;color:var(--brass)}
 #hist li .stars svg{width:12px;height:12px;fill:currentColor}
+.dist{display:flex;gap:8px;margin-top:8px}
+.dist:empty{display:none}
+.dist label{flex:1;font:600 13px var(--ui);text-transform:none;letter-spacing:0;margin:0}
+.dist p{flex:1;font-size:14px;align-self:center;text-align:center}
 </style>
 </head>
 <body>
@@ -151,6 +155,7 @@ dialog p{font-size:16px}
 <div id="card">
 <div class="acts" id="acts"></div>
 <div class="sub" id="types" hidden></div>
+<div class="dist" id="dist"></div>
 <div id="cover" hidden></div>
 </div>
 <button id="skip">Skip this day</button>
@@ -197,6 +202,7 @@ dialog p{font-size:16px}
 <p>Copy this text and keep it in Notes. To restore, paste a saved copy here and tap Restore. Restoring adds to what is here and removes nothing.</p>
 <textarea id="box" aria-label="Backup text"></textarea>
 <p id="msg" role="status"></p>
+<div class="row"><label class="pick">Import history file<input id="file" type="file" accept=".json,application/json" hidden></label></div>
 <div class="row"><button id="copy">Copy</button><button id="restore">Restore</button><button id="close">Close</button></div>
 </dialog>
 <script>
@@ -226,7 +232,7 @@ let data={},canSave=true,broken=false;
 // Each day is {a:[marks],n:note,s:skipped,t:workout types,v:readings}.
 // Older saves (a bare array, or no t and v) are still read. Never rename KEY.
 const clean=v=>{const o=Array.isArray(v)?{a:v}:v||{},pick=(all,x)=>all.map(y=>y[0]).filter(y=>Array.isArray(x)&&x.includes(y));
- return{a:pick(ACTS,o.a),n:typeof o.n==='string'?o.n:'',s:o.s===true,t:pick(TYPES,o.t),x:pick(CATS,o.x),r:o.s===true&&REASONS.some(x=>x[0]===o.r)?o.r:'',o:o.s===true&&o.r==='other'&&typeof o.o==='string'?o.o:'',v:Array.isArray(o.v)?o.v.filter(r=>r&&r.id):[]}};
+ return{a:pick(ACTS,o.a),n:typeof o.n==='string'?o.n:'',s:o.s===true,t:pick(TYPES,o.t),x:pick(CATS,o.x),m:Object.fromEntries(['run','swim','laps'].filter(u=>o.m&&o.m[u]>0).map(u=>[u,Number(o.m[u])])),r:o.s===true&&REASONS.some(x=>x[0]===o.r)?o.r:'',o:o.s===true&&o.r==='other'&&typeof o.o==='string'?o.o:'',v:Array.isArray(o.v)?o.v.filter(r=>r&&r.id):[]}};
 const get=k=>clean(data[k]);
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){canSave=false}};
 const read=k=>{try{return localStorage.getItem(k)}catch(e){canSave=false;return null}};
@@ -235,7 +241,7 @@ try{dirty=new Set(JSON.parse(read('dbb-dirty'))||[])}catch(e){}
 const saveDirty=()=>store('dbb-dirty',JSON.stringify([...dirty]));
 function put(k,v){
  if(broken)return;
- v.a.length||v.n||v.s||v.t.length||v.v.length||v.x.length?data[k]=v:delete data[k];
+ v.a.length||v.n||v.s||v.t.length||v.v.length||v.x.length||Object.keys(v.m).length?data[k]=v:delete data[k];
  save();dirty.add(k);saveDirty();clearTimeout(timer);timer=setTimeout(sync,2500);
 }
 function load(){
@@ -276,7 +282,8 @@ function starDays(){
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1 2.7 8.300H23l-6.700 4.900 2.600 8.300-6.900-5.100-6.900 5.100 2.600-8.300L1 9.300h8.300Z"/></svg>';
 function stats(){
  const rows=CATS.map(([cat,name])=>{const n=runs(cat).at(-1).length,w=Math.floor(n/7);return`<div><b>${n}</b><span>${name} streak</span><span class="stars" role="img" aria-label="${w} stars">${STAR.repeat(w)}</span></div>`}).join('');
- const totals='All time: '+TYPES.map(([id,name])=>name+' '+Object.keys(data).filter(k=>{const r=get(k);return r.a.includes('full')&&r.t.includes(id)}).length).join(' · ');
+ const sum=u=>Object.keys(data).reduce((n,k)=>n+(get(k).m[u]||0),0),num=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
+ const totals='All time: '+TYPES.map(([id,name])=>{const c=Object.keys(data).filter(k=>{const r=get(k);return r.a.includes('full')&&r.t.includes(id)}).length,d=id==='bike'?0:sum(id),l=id==='swim'?sum('laps'):0;return name+' '+num(c)+(d||l?' ('+[d?num(d)+' mi':'',l?num(l)+' laps':''].filter(Boolean).join(' + ')+')':'')}).join(' · ');
  const first=firstDay();
  document.querySelectorAll('.streaks').forEach(e=>e.innerHTML=rows);
  document.querySelectorAll('.totals').forEach(e=>e.textContent=totals);
@@ -337,6 +344,16 @@ function cover(v){
  $('why2').onclick=askWhy;$('unskip').onclick=()=>setSkip(false);
 }
 let draft='',armed='';
+function distances(v){
+ const picked=v.a.includes('full')?TYPES.filter(t=>t[0]!=='bike'&&v.t.includes(t[0])):[];
+ $('dist').replaceChildren(...picked.map(([id,name])=>{
+  const l=document.createElement('label'),i=document.createElement('input');
+  l.textContent=name+' miles';i.inputMode='decimal';i.value=v.m[id]||'';
+  i.onchange=()=>{load();const d=get(sel),n=parseFloat(i.value.replace(',','.'));n>0?d.m[id]=n:delete d.m[id];put(sel,d);stats()};
+  l.append(i);return l;
+ }));
+ if(picked.some(t=>t[0]==='swim')&&v.m.laps){const p=document.createElement('p');p.textContent=v.m.laps+' laps';$('dist').append(p)}
+}
 const F=['sys','dia','pul','ctx','tm'];
 function extras(v,future){
  $('types').hidden=!v.a.includes('full');
@@ -381,22 +398,25 @@ const state=t=>$('syncState').textContent=t;
 async function sync(){
  if(busy||broken||!read('dbb-url')||!dirty.size)return;
  busy=true;
- const sent=Object.fromEntries([...dirty].map(k=>[k,get(k)]));
+ const sent=Object.fromEntries([...dirty].slice(0,100).map(k=>[k,get(k)]));
  let ok=false;
  try{
   await call({action:'sync',days:sent});ok=true;
   for(const k in sent)if(JSON.stringify(get(k))===JSON.stringify(sent[k]))dirty.delete(k);
-  saveDirty();state('Sheet up to date');
+  saveDirty();state(dirty.size?'Syncing, '+dirty.size+' days to go. Keep the app open.':'Sheet up to date');
  }catch(e){state(dirty.size+' day(s) waiting to reach the sheet')}
  busy=false;
- if(ok&&dirty.size)sync();
+ if(ok&&dirty.size)await sync();
 }
 function merge(inc){
  load();
+ if(broken)return;
  for(const [k,v] of Object.entries(inc)){
   const x=get(k),y=clean(v);
-  put(k,clean({a:[...x.a,...y.a],n:x.n.includes(y.n)?x.n:[x.n,y.n].filter(Boolean).join('\n'),s:x.s||y.s,t:[...x.t,...y.t],x:[...x.x,...y.x],r:x.r||y.r,o:x.o||y.o,v:[...new Map([...y.v,...x.v].map(r=>[r.id,r])).values()]}));
+  data[k]=clean({a:[...x.a,...y.a],n:x.n.includes(y.n)?x.n:[x.n,y.n].filter(Boolean).join('\n'),s:x.s||y.s,t:[...x.t,...y.t],x:[...x.x,...y.x],m:{...y.m,...x.m},r:x.r||y.r,o:x.o||y.o,v:[...new Map([...y.v,...x.v].map(r=>[r.id,r])).values()]});
+  dirty.add(k);
  }
+ save();saveDirty();clearTimeout(timer);timer=setTimeout(sync,2500);
 }
 async function connect(){
  const url=$('url').value.trim();
@@ -428,6 +448,7 @@ function render(){
  $('dayTab').setAttribute('aria-pressed',day);$('gridTab').setAttribute('aria-pressed',!day);
  if(day){
   extras(v,future);
+  distances(v);
 
   $('todayBtn').hidden=true;
   $('range').textContent=(sel===key(today)?'Today, ':fmt(s,{weekday:'short'})+', ')+fmt(s,o);
@@ -494,6 +515,11 @@ $('note').oninput=()=>{const d=get(sel);d.n=$('note').value;put(sel,d);$('warn')
 $('todayBtn').onclick=goToday;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key(new Date())!==key(today))goToday()});
 $('backupBtn').onclick=()=>{$('box').value=JSON.stringify(data);$('msg').textContent='';$('dlg').showModal()};
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ $('msg').textContent='Importing...';
+ try{$('box').value=await f.text();$('restore').onclick()}catch(x){$('msg').textContent="Couldn't read that file."}
+};
 $('close').onclick=()=>$('dlg').close();
 $('copy').onclick=()=>navigator.clipboard.writeText($('box').value).then(()=>$('msg').textContent='Copied.').catch(()=>{$('box').select();$('msg').textContent='Select the text and copy it.'});
 $('restore').onclick=()=>{
@@ -501,7 +527,7 @@ $('restore').onclick=()=>{
   const inc=JSON.parse($('box').value);
   if(!inc||typeof inc!=='object'||Array.isArray(inc)||!Object.entries(inc).every(([k,v])=>valid(k)&&v&&typeof v==='object'))throw 0;
   merge(inc);
-  render();$('msg').textContent='Restored.';
+  render();$('msg').textContent=canSave?'Added '+Object.keys(inc).length+' days.':'This phone could not save the data.';
  }catch(e){$('msg').textContent="That isn't a valid backup."}
 };
 $('range').onclick=()=>{if(view==='day')goToday()};
