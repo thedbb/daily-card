@@ -121,6 +121,23 @@ html.alt{background:#d5e3df}
 .reasons button,.row button,#cover .row button{font-size:15px;font-weight:500}
 dialog p{font-size:16px}
 .fields label{text-transform:none;letter-spacing:0;font-size:13px}
+.marks,.acts,.gs{--booze:var(--wine);--med:var(--brass);--full:var(--green);--mini:var(--green);--workout:var(--green)}
+.day{height:86px}
+.gs{display:flex;justify-content:center;gap:1px;height:12px;margin-top:auto}
+.gs svg{width:12px;height:12px;fill:currentColor;stroke:none}
+.act{position:relative}
+.act .badge{position:absolute;top:9px;right:9px;line-height:0;color:var(--brass)}
+.act .badge svg{width:24px;height:24px;fill:currentColor;stroke:none}
+.act[aria-pressed=true] .badge,.act[aria-pressed=true] .badge svg{color:var(--ivory)}
+.since{font-size:13px;margin-top:6px}
+.see{display:block;margin:8px auto 0;padding:9px 18px;border:1px solid var(--brass);font-size:15px;font-weight:600}
+#hist{max-height:86vh;overflow:auto}
+#hist h3{font:400 20px P,sans-serif;letter-spacing:.1em;text-transform:uppercase;border-bottom:3px double var(--brass);margin:14px 0 4px;padding-bottom:4px}
+#hist ol{list-style:none}
+#hist li{display:grid;grid-template-columns:26px 70px 1fr;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid var(--rule);font-size:14px}
+#hist li.now{background:var(--cell);font-weight:600}
+#hist li .stars{display:block;line-height:0;color:var(--brass)}
+#hist li .stars svg{width:12px;height:12px;fill:currentColor}
 </style>
 </head>
 <body>
@@ -137,7 +154,7 @@ dialog p{font-size:16px}
 <div id="cover" hidden></div>
 </div>
 <button id="skip">Skip this day</button>
-<div class="stats"><div class="streaks"></div><p class="totals"></p></div>
+<div class="stats"><div class="streaks"></div><p class="totals"></p><button class="see">See history</button><p class="since"></p></div>
 <label for="note">Notes</label>
 <textarea id="note" placeholder="What was going on today?"></textarea>
 <label>Pulse &amp; pressure</label>
@@ -158,7 +175,12 @@ dialog p{font-size:16px}
 <p id="warn" hidden>This browser isn't saving data. Marks will be lost when you close the page.</p>
 <footer><button id="todayBtn">Go to today</button><button id="backupBtn">Backup</button><button id="syncBtn">Sheet sync</button></footer>
 <p class="hint" id="syncState" role="status"></p>
-<div class="stats" id="gridStats" hidden><div class="streaks"></div><p class="totals"></p></div>
+<div class="stats" id="gridStats" hidden><div class="streaks"></div><p class="totals"></p><button class="see">See history</button><p class="since"></p></div>
+<dialog id="hist" aria-label="Streak history">
+<p><strong>Best streaks</strong></p>
+<div id="histBody"></div>
+<div class="row"><button id="histClose">Close</button></div>
+</dialog>
 <dialog id="why" aria-labelledby="whyTitle">
 <p id="whyTitle"><strong>Why are you skipping?</strong></p>
 <div class="reasons" id="reasons"></div>
@@ -182,19 +204,20 @@ const KEY='dailycard-v1';
 const svg=d=>`<svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter" aria-hidden="true">${d}</svg>`;
 const ACTS=[
  ['booze','Booze-free',svg('<path d="M4 5h16c0 6-4 9-8 9S4 11 4 5ZM12 14v8M7 22.500h10M3 23 21 3"/>')],
- ['med','Meditation',svg('<path d="M2 20h20M7 20a5 5 0 0 1 10 0M12 11V4M7.500 12.500 4.500 7M16.500 12.500 19.500 7M4 16 1.500 14M20 16l2.500-2"/>')],
+ ['med','Meditation',svg('<path d="M12 7c-1.500 0-2.300 1.200-2.700 3L8 16l-4 4M12 7c1.500 0 2.300 1.200 2.700 3L16 16l4 4M12 7v11c0 1.500-.700 2.500-1.800 3.500L7.500 24M12 18c0 1.500.700 2.500 1.800 3.500L16.500 24M2.500 18.500l6 6M21.500 18.500l-6 6M12 1v3M6.500 2.800l1.800 2.600M17.500 2.800l-1.800 2.600"/>')],
  ['full','Full workout',svg('<path d="m4 10 8-6 8 6M4 16l8-6 8 6M4 22l8-6 8 6" stroke-width="2.600"/>')],
  ['mini','Mini workout',svg('<path d="m4 16 8-7 8 7" stroke-width="2.600"/>')]
 ];
 const $=id=>document.getElementById(id);
 const valid=k=>/^\d{4}-\d\d-\d\d$/.test(k);
+const CATS=[['booze','Booze-free',['booze']],['med','Meditation',['med']],['workout','Workout',['full','mini']]];
 const TYPES=[
  ['run','Run',svg('<circle cx="15" cy="4" r="2.500"/><path d="m13 8-3 7 5 4-2 6M10 15l-3 5H2M13 8l4 5h5M13 8l-6 2-2 4"/>')],
  ['swim','Swim',svg('<circle cx="17" cy="7" r="2.500"/><path d="m4 13 6-7 5 8M1 18l4-2 5 3 5-3 4 3 4-2M1 23l4-2 5 3 5-3 4 3 4-2"/>')],
  ['bike','Bike',svg('<circle cx="5" cy="18" r="4.500"/><circle cx="19" cy="18" r="4.500"/><path d="m5 18 5-8h7l2 8M10 10l3 8H5M8 7h4M17 10l-1-4h3"/>')]
 ];
 const REASONS=[
- ['holiday','Holiday',svg('<path d="M3 10h18v4H3ZM5 14v10h14V14M12 10v14M12 10C9 10 6 8 7 5s5 0 5 5c0-5 4-8 5-5s-2 5-5 5Z"/>')],
+ ['holiday','Holiday',svg('<path d="M3 21c3-4 15-4 18 0M1 24.500c2-1.500 4-1.500 6 0s4 1.500 6 0 4-1.500 6 0 3 1 4 0M11 18c0-4 1-8 3-10M14 8c-2-4-7-4-10-1M14 8c-4-1-7 1-8 5M14 8c0-4 4-7 8-5M14 8c4-1 7 2 7 6"/>')],
  ['away','Out of Town',svg('<path d="M3 9h18v14H3ZM8 9V4h8v5M8 9v14M16 9v14"/>')],
  ['sick','Sick',svg('<path d="M10 15V4a2 2 0 0 1 4 0v11a5 5 0 1 1-4 0ZM12 10v9M17 6h4M17 10h3"/>')],
  ['other','Other',svg('<path d="m12 3 4 5-4 5-4-5ZM6 14l4 5-4 5-4-5ZM18 14l4 5-4 5-4-5Z"/>')]
@@ -203,7 +226,7 @@ let data={},canSave=true,broken=false;
 // Each day is {a:[marks],n:note,s:skipped,t:workout types,v:readings}.
 // Older saves (a bare array, or no t and v) are still read. Never rename KEY.
 const clean=v=>{const o=Array.isArray(v)?{a:v}:v||{},pick=(all,x)=>all.map(y=>y[0]).filter(y=>Array.isArray(x)&&x.includes(y));
- return{a:pick(ACTS,o.a),n:typeof o.n==='string'?o.n:'',s:o.s===true,t:pick(TYPES,o.t),r:o.s===true&&REASONS.some(x=>x[0]===o.r)?o.r:'',o:o.s===true&&o.r==='other'&&typeof o.o==='string'?o.o:'',v:Array.isArray(o.v)?o.v.filter(r=>r&&r.id):[]}};
+ return{a:pick(ACTS,o.a),n:typeof o.n==='string'?o.n:'',s:o.s===true,t:pick(TYPES,o.t),x:pick(CATS,o.x),r:o.s===true&&REASONS.some(x=>x[0]===o.r)?o.r:'',o:o.s===true&&o.r==='other'&&typeof o.o==='string'?o.o:'',v:Array.isArray(o.v)?o.v.filter(r=>r&&r.id):[]}};
 const get=k=>clean(data[k]);
 const store=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){canSave=false}};
 const read=k=>{try{return localStorage.getItem(k)}catch(e){canSave=false;return null}};
@@ -212,7 +235,7 @@ try{dirty=new Set(JSON.parse(read('dbb-dirty'))||[])}catch(e){}
 const saveDirty=()=>store('dbb-dirty',JSON.stringify([...dirty]));
 function put(k,v){
  if(broken)return;
- v.a.length||v.n||v.s||v.t.length||v.v.length?data[k]=v:delete data[k];
+ v.a.length||v.n||v.s||v.t.length||v.v.length||v.x.length?data[k]=v:delete data[k];
  save();dirty.add(k);saveDirty();clearTimeout(timer);timer=setTimeout(sync,2500);
 }
 function load(){
@@ -229,20 +252,64 @@ const at=k=>new Date(k+'T12:00');
 const monday=d=>add(d,-((d.getDay()+6)%7));
 // Weeks between the current week and the week holding the selected day.
 const page=()=>Math.max(0,Math.floor(Math.round((monday(today)-monday(at(sel)))/6048e5)/4));
-// A skipped day neither adds to a streak nor breaks it. An unmarked today doesn't break it yet.
-function streak(ids){
- const hit=r=>ids.some(i=>r.a.includes(i)),first=Object.keys(data).sort()[0];
- let d=today,n=0;
- if(!hit(get(key(d))))d=add(d,-1);
- for(;first&&key(d)>=first;d=add(d,-1)){const r=get(key(d));if(hit(r))n++;else if(!r.s)break}
- return n;
+// Earliest day holding real data (a reset marker alone doesn't count).
+const firstDay=()=>Object.keys(data).sort().find(k=>{const r=get(k);return r.a.length||r.n||r.s||r.v.length});
+// Every streak for one category, oldest first. The last entry is the current one and may be empty.
+// A skipped day neither adds nor breaks. An unmarked today doesn't break yet. A reset ends a streak.
+function runs(cat){
+ const ids=CATS.find(c=>c[0]===cat)[2],all=[],first=firstDay(),end=key(today);
+ let cur=[];
+ const close=()=>{if(cur.length)all.push(cur);cur=[]};
+ if(first)for(let d=at(first);key(d)<=end;d=add(d,1)){
+  const k=key(d),r=get(k);
+  if(ids.some(i=>r.a.includes(i)))cur.push(k);else if(!r.s&&k!==end)close();
+  if(r.x.includes(cat))close();
+ }
+ all.push(cur);return all;
+}
+// Which categories hit a 7th, 14th, 21st... day on each date.
+function starDays(){
+ const m={};
+ for(const [cat] of CATS)for(const run of runs(cat))run.forEach((k,i)=>{if(i%7===6)(m[k]=m[k]||[]).push(cat)});
+ return m;
 }
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1 2.7 8.300H23l-6.700 4.900 2.600 8.300-6.900-5.100-6.900 5.100 2.600-8.300L1 9.300h8.300Z"/></svg>';
 function stats(){
- const rows=[['Booze-free',['booze']],['Meditation',['med']],['Workout',['full','mini']]].map(([name,ids])=>{const n=streak(ids),w=Math.floor(n/7);return`<div><b>${n}</b><span>${name} streak</span><span class="stars" role="img" aria-label="${w} stars">${STAR.repeat(w)}</span></div>`}).join('');
+ const rows=CATS.map(([cat,name])=>{const n=runs(cat).at(-1).length,w=Math.floor(n/7);return`<div><b>${n}</b><span>${name} streak</span><span class="stars" role="img" aria-label="${w} stars">${STAR.repeat(w)}</span></div>`}).join('');
  const totals='All time: '+TYPES.map(([id,name])=>name+' '+Object.keys(data).filter(k=>{const r=get(k);return r.a.includes('full')&&r.t.includes(id)}).length).join(' · ');
+ const first=firstDay();
  document.querySelectorAll('.streaks').forEach(e=>e.innerHTML=rows);
  document.querySelectorAll('.totals').forEach(e=>e.textContent=totals);
+ document.querySelectorAll('.since').forEach(e=>e.textContent=first?'Tracking since '+fmt(at(first),{month:'short',day:'numeric',year:'numeric'}):'');
+}
+let arming='';
+function history_(){
+ const o={month:'short',day:'numeric',year:'numeric'},day=k=>fmt(at(k),o);
+ $('histBody').replaceChildren(...CATS.flatMap(([cat,name])=>{
+  const all=runs(cat),now=all.at(-1);
+  const top=all.filter(r=>r.length).sort((a,b)=>b.length-a.length||b[0].localeCompare(a[0])).slice(0,5);
+  const h=document.createElement('h3'),list=document.createElement('ol'),row=document.createElement('div');
+  h.textContent=name;row.className='row';
+  list.innerHTML=top.map((r,i)=>`<li class="${r===now?'now':''}"><span>${i+1}.</span><span>${r.length} day${r.length>1?'s':''}<span class="stars">${STAR.repeat(Math.floor(r.length/7))}</span></span><span>${r===now?'Current, since '+day(r[0]):r.length>1?day(r[0])+' to '+day(r.at(-1)):day(r[0])}</span></li>`).join('')||'<li><span></span><span></span><span>No streaks yet</span></li>';
+  if(now.length){
+   const b=document.createElement('button');
+   b.textContent=arming===cat?'Tap again to reset':'Reset current streak';
+   b.onclick=()=>{
+    if(arming!==cat){arming=cat;history_();return}
+    arming='';load();
+    const ids=CATS.find(c=>c[0]===cat)[2],t=key(today),k=ids.some(i=>get(t).a.includes(i))?t:key(add(today,-1)),d=get(k);
+    d.x=[...new Set([...d.x,cat])];put(k,d);render();history_();
+   };
+   row.append(b);
+  }
+  const undo=[key(today),key(add(today,-1))].find(k=>get(k).x.includes(cat));
+  if(undo){
+   const b=document.createElement('button');b.textContent='Undo reset';
+   b.onclick=()=>{load();const d=get(undo);d.x=d.x.filter(c=>c!==cat);put(undo,d);render();history_()};
+   row.append(b);
+  }
+  return[h,list,row];
+ }));
 }
 function setSkip(skip,reason='',text=''){load();const d=get(sel);d.s=skip;d.r=reason;d.o=text;put(sel,d);render()}
 function askWhy(){
@@ -328,7 +395,7 @@ function merge(inc){
  load();
  for(const [k,v] of Object.entries(inc)){
   const x=get(k),y=clean(v);
-  put(k,clean({a:[...x.a,...y.a],n:x.n.includes(y.n)?x.n:[x.n,y.n].filter(Boolean).join('\n'),s:x.s||y.s,t:[...x.t,...y.t],r:x.r||y.r,o:x.o||y.o,v:[...new Map([...y.v,...x.v].map(r=>[r.id,r])).values()]}));
+  put(k,clean({a:[...x.a,...y.a],n:x.n.includes(y.n)?x.n:[x.n,y.n].filter(Boolean).join('\n'),s:x.s||y.s,t:[...x.t,...y.t],x:[...x.x,...y.x],r:x.r||y.r,o:x.o||y.o,v:[...new Map([...y.v,...x.v].map(r=>[r.id,r])).values()]}));
  }
 }
 async function connect(){
@@ -355,6 +422,7 @@ async function readPhoto(file){
 }
 
 function render(){
+ const stars=starDays();
  const day=view==='day',o={month:'short',day:'numeric'},s=at(sel),v=get(sel),future=sel>key(today);
  $('dayView').hidden=!day;$('gridView').hidden=day;
  $('dayTab').setAttribute('aria-pressed',day);$('gridTab').setAttribute('aria-pressed',!day);
@@ -368,6 +436,8 @@ function render(){
    const b=document.createElement('button');
    b.className='act';b.style.setProperty('--c',`var(--${id})`);b.disabled=future;
    b.setAttribute('aria-pressed',v.a.includes(id));b.innerHTML=icon+`<span>${name}</span>`;
+   const cat=id==='full'||id==='mini'?'workout':id;
+   if(v.a.includes(id)&&(stars[sel]||[]).includes(cat))b.insertAdjacentHTML('beforeend',`<span class="badge" role="img" aria-label="7th day of a streak">${STAR}</span>`);
    b.onclick=()=>{load();const d=get(sel);d.a=d.a.includes(id)?d.a.filter(x=>x!==id):[...d.a,id];put(sel,d);render()};
    return b;
   }));
@@ -379,16 +449,17 @@ function render(){
   for(let i=0;i<28;i++){
    const d=add(start,i),k=key(d),r=get(k),b=document.createElement('button');
    b.className='day'+(k===key(today)?' today':'')+(k>key(today)?' future':'')+(r.s?' skipped':'')+(r.r?' reasoned':'')+(r.n?' noted':'');
-   b.setAttribute('aria-label',[fmt(d,{weekday:'long',month:'long',day:'numeric'}),...ACTS.filter(a=>r.a.includes(a[0])).map(a=>a[1]),r.s?'skipped':'',r.s&&r.r?(r.o||REASONS.find(x=>x[0]===r.r)[1]):'',r.n?'has a note':''].filter(Boolean).join(', '));
-   b.innerHTML=`<span class="num">${i===0||d.getDate()===1?`<b>${fmt(d,{month:'short'})}</b>`:''}${d.getDate()}</span><span class="marks">${ACTS.map(([id,,svg])=>`<span style="color:var(--${id})">${r.a.includes(id)?svg:''}</span>`).join('')}</span>`+(r.r?`<span class="why">${REASONS.find(x=>x[0]===r.r)[2]}</span>`:'');
+   b.setAttribute('aria-label',[fmt(d,{weekday:'long',month:'long',day:'numeric'}),...ACTS.filter(a=>r.a.includes(a[0])).map(a=>a[1]),r.s?'skipped':'',r.s&&r.r?(r.o||REASONS.find(x=>x[0]===r.r)[1]):'',(stars[k]||[]).length?'star':'',r.n?'has a note':''].filter(Boolean).join(', '));
+   b.innerHTML=`<span class="num">${i===0||d.getDate()===1?`<b>${fmt(d,{month:'short'})}</b>`:''}${d.getDate()}</span><span class="marks">${ACTS.map(([id,,svg])=>`<span style="color:var(--${id})">${r.a.includes(id)?svg:''}</span>`).join('')}</span>`+`<span class="gs">${(stars[k]||[]).map(c=>`<span style="color:var(--${c});line-height:0">${STAR}</span>`).join('')}</span>`+(r.r?`<span class="why">${REASONS.find(x=>x[0]===r.r)[2]}</span>`:'');
    b.onclick=()=>{sel=k;view='day';render()};
    g.append(b);
   }
-  $('range').textContent=fmt(start,o)+' to '+fmt(add(start,27),o);
+  const end=add(start,27),y={...o,year:'numeric'};
+  $('range').textContent=fmt(start,start.getFullYear()===end.getFullYear()?o:y)+' to '+fmt(end,y);
   $('newer').disabled=page()===0;
  }
  if(day)cover(v);
- const alt=day&&Math.abs(Math.round((s-today)/864e5))%2===1;
+ const alt=(day?Math.abs(Math.round((s-today)/864e5)):page())%2===1;
  document.documentElement.classList.toggle('alt',alt);
  document.querySelector('meta[name=theme-color]').content=alt?'#d5e3df':'#f4eedf';
  $('gridStats').hidden=day;
@@ -406,6 +477,8 @@ $('newer').onclick=()=>step(1);
 $('dayTab').onclick=()=>{view='day';render()};
 $('gridTab').onclick=()=>{view='grid';render()};
 $('skip').onclick=askWhy;
+document.querySelectorAll('.see').forEach(b=>b.onclick=()=>{arming='';history_();$('hist').showModal()});
+$('histClose').onclick=()=>$('hist').close();
 $('whyCancel').onclick=()=>$('why').close();
 $('otherSave').onclick=()=>{$('why').close();setSkip(true,'other',$('other').value.trim())};
 // Swipe left to go forward, right to go back: one day, or four weeks in the calendar.
