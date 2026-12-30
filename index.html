@@ -264,6 +264,53 @@ dialog::backdrop{background:rgba(20,35,59,.35)}
 #setBtn.alert::after{top:8px;right:4px}
 .key{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:4px;font-size:13px;color:#6f6a5e}
 .key svg{width:12px;height:12px;fill:var(--brass)}
+
+/* Pass 16: workout card, workout and reading popups */
+.acts .wide{grid-column:1/3}
+.wkrow{display:flex;align-items:center;gap:14px}
+.act .wkrow svg{width:46px;height:50px}
+.big{font:600 44px/1 P,sans-serif;letter-spacing:.02em;display:flex;align-items:baseline}
+.big small{font:600 15px var(--ui);letter-spacing:.07em;text-transform:uppercase;margin-left:4px}
+.multi{display:flex;width:100%}
+.multi>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.multi>div+div{border-left:1px solid rgba(244,238,223,.45)}
+.multi .big{font-size:34px;min-height:38px;align-items:center}
+.act .multi .big svg{width:34px;height:36px}
+.lab{display:flex;align-items:center;gap:6px;font-size:15px}
+.act .lab svg{width:20px;height:20px}
+@media(max-width:350px){.multi .big{font-size:28px}.lab{font-size:13px}}
+.mbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;margin-top:8px;border:1px solid var(--brass);background:var(--cell);text-transform:uppercase;font-size:14px;font-weight:600;letter-spacing:.07em;color:var(--ink);cursor:pointer}
+.mbtn .ui{width:auto;height:13px;stroke-width:2.200}
+.mbtn:disabled{opacity:.4}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border:1px solid var(--green);background:var(--ivory);color:var(--green);font-weight:600;font-size:16px}
+.opts button svg{width:30px;height:32px}
+.opts button[aria-pressed=true]{background:var(--green);color:var(--ivory)}
+.dlabel{font-size:13px;font-weight:600;margin:14px 0 0}
+.drow{display:flex;align-items:center;gap:8px;margin-top:8px}
+.dl{display:flex;align-items:center;gap:6px;width:72px;flex:none;font:600 15px var(--ui);letter-spacing:0;text-transform:none;color:var(--green);margin:0}
+.dl svg{width:20px;height:20px}
+.in{flex:1;display:flex;align-items:center;border:1px solid var(--brass);background:var(--ivory);height:50px;padding:0 12px;min-width:0}
+.in input{flex:1;min-width:0;border:0;background:none;font-size:20px;padding:0;height:100%;outline:0}
+.in em{font-style:normal;font-size:14px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#6f6a5e}
+.in:focus-within{outline:2px solid var(--brass);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--brass);height:50px;flex:none}
+.seg button{padding:0 12px;font-size:13px;letter-spacing:.07em;font-weight:600;text-transform:uppercase}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--ivory)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px}
+.foot .rm{font-size:13px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--wine);min-height:44px}
+.prim{height:48px;padding:0 22px;margin-left:auto;background:var(--ink);color:var(--ivory);text-transform:uppercase;font-size:14px;font-weight:600;letter-spacing:.07em}
+.prim:disabled{opacity:.35}
+.foot .hint{margin:0}
+#rd .fields{margin-top:0}
+#rd .fields+.fields{margin-top:10px}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0 0;color:#6f6a5e;font-size:13px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--rule)}
+#photoBox[hidden]{display:none}
+#vmsg:empty{display:none}
+#years td small{display:block;font-size:12px;color:#6f6a5e;font-weight:400}
+#hist .hint{margin-top:8px}
+#vopen.mbtn{border:1px solid var(--brass);background:var(--cell);width:100%;height:48px;margin:8px 0 0;padding:0}
 </style>
 </head>
 <body>
@@ -275,8 +322,6 @@ dialog::backdrop{background:rgba(20,35,59,.35)}
 <main id="dayView">
 <div id="card">
 <div class="acts" id="acts"></div>
-<div class="sub" id="types" hidden></div>
-<div class="dist" id="dist"></div>
 <div id="cover" hidden></div>
 </div>
 <button id="skip"><svg class="ui" viewBox="2.8 1.8 18.4 19.4" aria-hidden="true"><path d="M4 5h16v15H4zM4 9.500h16M8 3v4M16 3v4M9 12l6 5.500M15 12l-6 5.500"/></svg>Skip this day</button>
@@ -285,19 +330,7 @@ dialog::backdrop{background:rgba(20,35,59,.35)}
 <textarea id="note" placeholder="What was going on today?"></textarea>
 <label>Pulse &amp; pressure</label>
 <div id="readings"></div>
-<div id="vform">
-<div class="fields">
-<label>Sys<input id="sys" inputmode="numeric" maxlength="3"></label>
-<label>Dia<input id="dia" inputmode="numeric" maxlength="3"></label>
-<label>Pulse<input id="pul" inputmode="numeric" maxlength="3"></label>
-</div>
-<div class="fields" style="grid-template-columns:1fr 2fr">
-<label>Time<input id="tm" type="time"></label>
-<label>Context<input id="ctx" placeholder="e.g. after a walk"></label>
-</div>
-<div class="row"><label class="pick" id="pick">Read from photo<input id="photo" type="file" accept="image/*" hidden></label><button id="addReading" class="primary">Save reading</button></div>
-</div>
-<p class="hint" id="vmsg" role="status"></p>
+<button id="vopen" class="mbtn"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span id="vopenText">Today's reading</span></button>
 </main>
 <main id="gridView" hidden><div id="focus" hidden><span id="focusText"></span><button id="focusBack">History</button><button id="focusClear">Clear</button></div><div class="grid" id="grid"></div></main>
 <p id="warn" hidden>This browser isn't saving data. Marks will be lost when you close the page.</p>
@@ -307,11 +340,33 @@ dialog::backdrop{background:rgba(20,35,59,.35)}
 <div class="row"><button id="backupBtn">Backup</button><button id="syncBtn">Sheet sync</button></div>
 <p class="hint" id="syncState" role="status"></p>
 </dialog>
+<dialog id="rd" aria-labelledby="rdTitle">
+<div class="dh"><h2 id="rdTitle">Today's reading</h2><button class="x" id="rdClose" aria-label="Close"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="fields">
+<label>Sys<input id="sys" inputmode="numeric" maxlength="3"></label>
+<label>Dia<input id="dia" inputmode="numeric" maxlength="3"></label>
+<label>Pulse<input id="pul" inputmode="numeric" maxlength="3"></label>
+</div>
+<div class="fields" style="grid-template-columns:1.300fr 2fr">
+<label>Time<input id="tm" type="time"></label>
+<label>Context<input id="ctx" placeholder="e.g. after a walk"></label>
+</div>
+<div id="photoBox"><div class="or">or</div><label class="mbtn" id="pick"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/></svg>Read from photo<input id="photo" type="file" accept="image/*" hidden></label></div>
+<p class="hint" id="vmsg" role="status"></p>
+<div class="foot"><span class="hint" id="rdHint">Enter pressure or pulse</span><button id="addReading" class="prim" disabled>Save reading</button></div>
+</dialog>
+<dialog id="wk" aria-labelledby="wkTitle">
+<div class="dh"><h2 id="wkTitle">Workout</h2><button class="x" id="wkClose" aria-label="Close"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="opts" id="wkOpts"></div>
+<div id="wkDist"></div>
+<div class="foot"><button class="rm" id="wkRemove">Remove workout</button><button class="prim" id="wkSave">Save</button></div>
+</dialog>
 <dialog id="hist" aria-labelledby="histTitle">
 <div class="dh"><h2 id="histTitle">History</h2><button class="x" id="histClose" aria-label="Close"><svg class="ui" viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="histBody"></div>
-<h3>By year</h3>
+<h3>Workout by year</h3>
 <table id="years"></table>
+<p class="hint">Miles, with the number of sessions under each. Swim laps count as 1/64 mile.</p>
 </dialog>
 <dialog id="why" aria-labelledby="whyTitle">
 <div class="dh"><h2 id="whyTitle">Why skip?</h2></div>
@@ -426,20 +481,17 @@ function showStreak(cat,name,run){
  sel=run[0];view='grid';$('hist').close();render();scrollTo(0,0);
 }
 function yearTable(){
- const years={},blank=()=>({run:[0,0],swim:[0,0],bike:[0,0],mini:[0,0],laps:0}),all=blank();
+ // Miles per year with session counts. Swim miles include laps at 64 to the mile, rounded up.
+ const years={},blank=()=>({run:[0,0],swim:[0,0],bike:[0,0]}),all=blank();
  for(const k of Object.keys(data)){
-  const r=get(k),types=r.a.includes('full')?r.t:[],got=[...types,...(r.a.includes('mini')?['mini']:[])];
-  if(!got.length)continue;
-  for(const y of [years[k.slice(0,4)]=years[k.slice(0,4)]||blank(),all]){
-   got.forEach(t=>y[t][0]++);
-   types.forEach(t=>y[t][1]+=r.m[t]||0);
-   if(types.includes('swim'))y.laps+=r.m.laps||0;
-  }
+  const r=get(k);if(!r.a.includes('full')||!r.t.length)continue;
+  for(const y of [years[k.slice(0,4)]=years[k.slice(0,4)]||blank(),all])
+   r.t.forEach(t=>{y[t][0]++;y[t][1]+=t==='swim'?swimMi(r.m):r.m[t]||0});
  }
- const num=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
- const cell=([n,mi],laps)=>`<td>${n?num(n):'-'}${mi?`<small>${num(mi)} mi</small>`:''}${laps?`<small>${num(laps)} laps</small>`:''}</td>`;
- const row=(label,y,cls='')=>`<tr class="${cls}"><td>${label}</td>${cell(y.run)}${cell(y.swim,y.laps)}${cell(y.bike)}${cell(y.mini)}</tr>`;
- $('years').innerHTML='<tr><th>Year</th><th>Run</th><th>Swim</th><th>Bike</th><th>Mini</th></tr>'+Object.keys(years).sort().reverse().map(y=>row(y,years[y])).join('')+row('All',all,'sum');
+ const num=n=>n.toLocaleString('en-US'),word={run:['run','runs'],swim:['swim','swims'],bike:['ride','rides']};
+ const cell=(t,[n,d])=>`<td>${n?`${num(t==='swim'?Math.ceil(d-1e-9):Math.round(d))}<small>${num(n)} ${word[t][n===1?0:1]}</small>`:'-'}</td>`;
+ const row=(label,y,cls='')=>`<tr class="${cls}"><td>${label}</td>${cell('run',y.run)}${cell('swim',y.swim)}${cell('bike',y.bike)}</tr>`;
+ $('years').innerHTML='<tr><th>Year</th><th>Run</th><th>Swim</th><th>Bike</th></tr>'+Object.keys(years).sort().reverse().map(y=>row(y,years[y])).join('')+row('All',all,'sum');
 }
 function history_(){
  yearTable();
@@ -447,30 +499,88 @@ function history_(){
  $('histBody').replaceChildren(...CATS.flatMap(([cat,name])=>{
   const all=runs(cat),now=all.at(-1);
   const top=all.filter(r=>r.length).sort((a,b)=>b.length-a.length||b[0].localeCompare(a[0])).slice(0,5);
-  const h=document.createElement('h3'),list=document.createElement('ol'),row=document.createElement('div');
-  h.textContent=name;row.className='links';
+  const h=document.createElement('h3'),list=document.createElement('ol');
+  h.textContent=name;
   list.innerHTML=top.map((r,i)=>`<li class="${r===now?'now':''}"><button><span>${i+1}.</span><span>${r.length} day${r.length>1?'s':''}<span class="stars">${STAR.repeat(Math.floor(r.length/7))}</span></span><span>${r===now?'Current, since '+day(r[0]):r.length>1?day(r[0])+' to '+day(r.at(-1)):day(r[0])}</span><i aria-hidden="true">\u203A</i></button></li>`).join('')||'<li class="none">No streaks yet</li>';
   list.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>showStreak(cat,name,top[i]));
-  if(now.length){
-   const b=document.createElement('button');
-   b.className='reset';b.textContent=arming===cat?'Tap again to reset':'Reset streak';
-   b.onclick=()=>{
-    if(arming!==cat){arming=cat;history_();return}
-    arming='';load();
-    const ids=CATS.find(c=>c[0]===cat)[2],t=key(today),k=ids.some(i=>get(t).a.includes(i))?t:key(add(today,-1)),d=get(k);
-    d.x=[...new Set([...d.x,cat])];put(k,d);render();history_();
-   };
-   row.append(b);
-  }
-  const undo=[key(today),key(add(today,-1))].find(k=>get(k).x.includes(cat));
-  if(undo){
-   const b=document.createElement('button');b.textContent='Undo reset';
-   b.onclick=()=>{load();const d=get(undo);d.x=d.x.filter(c=>c!==cat);put(undo,d);render();history_()};
-   row.append(b);
-  }
-  return[h,list,row];
+  return[h,list];
  }));
 }
+// Workout: one card, a popup to pick activities and distances.
+const swimMi=m=>(m.swim||0)+(m.laps||0)/64;
+const mi=n=>n.toLocaleString('en-US',{maximumFractionDigits:1});
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function wkTile(v,future,stars){
+ const b=document.createElement('button'),on=v.a.includes('full')||v.a.includes('mini');
+ b.className='act wide';b.style.setProperty('--c','var(--full)');b.disabled=future;b.setAttribute('aria-pressed',on);
+ const types=v.a.includes('full')?TYPES.filter(t=>v.t.includes(t[0])):[],dist=id=>id==='swim'?swimMi(v.m):v.m[id]||0;
+ let label='Workout';
+ if(v.a.includes('mini')&&!v.a.includes('full')){b.innerHTML=ACTS[3][2]+'<span>Mini workout</span>';label='Mini workout'}
+ else if(types.length===1){const [id,name,icon]=types[0],d=dist(id);
+  b.innerHTML=d?`<div class="wkrow">${icon}<span class="big">${mi(d)}<small>mi</small></span></div><span>${name}</span>`:icon+`<span>${name}</span>`;label=name+(d?' '+mi(d)+' miles':'')}
+ else if(types.length>1){
+  b.innerHTML='<div class="multi">'+types.map(([id,name,icon])=>{const d=dist(id);return`<div><span class="big">${d?mi(d)+'<small>mi</small>':icon}</span><span class="lab">${d?icon:''}${name}</span></div>`}).join('')+'</div>';
+  label=types.map(([id,name])=>name+(dist(id)?' '+mi(dist(id))+' miles':'')).join(', ')}
+ else b.innerHTML=ACTS[2][2]+'<span>Workout</span>';
+ b.setAttribute('aria-label',on?label+'. Tap to change':'Log a workout');
+ if(on&&(stars[sel]||[]).includes('workout'))b.insertAdjacentHTML('beforeend',`<span class="badge" role="img" aria-label="7th day of a streak">${STAR}</span>`);
+ b.onclick=openWk;
+ return b;
+}
+let wk=null;
+function openWk(){
+ const v=get(sel),full=v.a.includes('full'),unit=v.m.laps&&!v.m.swim?'laps':v.m.swim?'mi':read('dbb-swim-unit')||'laps';
+ wk={t:full?[...v.t]:[],mini:v.a.includes('mini')&&!full,unit,m:{run:v.m.run||'',bike:v.m.bike||'',swim:unit==='laps'?v.m.laps||'':+swimMi(v.m).toFixed(2)||''}};
+ $('wkRemove').style.visibility=full||v.a.includes('mini')?'visible':'hidden';
+ drawWk();$('wk').showModal();
+}
+function drawWk(){
+ $('wkOpts').replaceChildren(...[...TYPES,['mini','Mini',ACTS[3][2]]].map(([id,name,icon])=>{
+  const b=document.createElement('button'),on=id==='mini'?wk.mini:wk.t.includes(id);
+  b.innerHTML=icon+name;b.setAttribute('aria-pressed',on);
+  b.onclick=()=>{
+   if(id==='mini'){wk.mini=!wk.mini;if(wk.mini)wk.t=[]}
+   else{wk.mini=false;wk.t=wk.t.includes(id)?wk.t.filter(x=>x!==id):TYPES.map(t=>t[0]).filter(x=>x===id||wk.t.includes(x))}
+   drawWk();
+  };
+  return b;
+ }));
+ const rows=TYPES.filter(t=>wk.t.includes(t[0])).map(([id,name,icon])=>{
+  const r=document.createElement('div'),l=document.createElement('label'),box=document.createElement('div'),i=document.createElement('input');
+  r.className='drow';l.className='dl';l.innerHTML=icon+name;box.className='in';
+  i.inputMode='decimal';i.value=wk.m[id];i.setAttribute('aria-label',name+' distance');i.oninput=()=>wk.m[id]=i.value;
+  box.append(i);r.append(l,box);
+  if(id==='swim'){const seg=document.createElement('div');seg.className='seg';
+   seg.replaceChildren(...['laps','mi'].map(u=>{const b=document.createElement('button');b.textContent=u;b.setAttribute('aria-pressed',wk.unit===u);
+    b.onclick=()=>{if(wk.unit===u)return;const n=parseFloat(String(wk.m.swim).replace(',','.'));if(n>0)wk.m.swim=u==='mi'?+(n/64).toFixed(2):Math.round(n*64);wk.unit=u;drawWk()};return b}));
+   r.append(seg)}
+  else{const u=document.createElement('em');u.textContent='mi';box.append(u)}
+  return r;
+ });
+ $('wkDist').replaceChildren(...(rows.length?[Object.assign(document.createElement('p'),{className:'dlabel',textContent:'Distance'}),...rows]:[]));
+ $('wkSave').disabled=!wk.t.length&&!wk.mini;
+}
+function saveWk(clear){
+ load();const d=get(sel);
+ d.a=d.a.filter(x=>x!=='full'&&x!=='mini');d.t=[];['run','swim','bike','laps'].forEach(u=>delete d.m[u]);
+ if(!clear){
+  if(wk.mini)d.a.push('mini');
+  else if(wk.t.length){d.a.push('full');d.t=[...wk.t];
+   for(const id of wk.t){const n=parseFloat(String(wk.m[id]).replace(',','.'));if(n>0)d.m[id==='swim'&&wk.unit==='laps'?'laps':id]=n}
+   if(wk.t.includes('swim'))store('dbb-swim-unit',wk.unit)}
+ }
+ put(sel,d);$('wk').close();render();
+}
+// Pulse and pressure: a popup that adds one reading.
+function openRd(){
+ const now=sel===key(today);
+ F.forEach(i=>$(i).value='');$('vmsg').textContent='';
+ if(now)$('tm').value=new Date().toTimeString().slice(0,5);
+ $('rdTitle').textContent=now?"Today's reading":'Add reading';
+ $('photoBox').hidden=!read('dbb-url');
+ rdReady();$('rd').showModal();
+}
+const rdReady=()=>{const ok=($('sys').value.trim()&&$('dia').value.trim())||$('pul').value.trim();$('addReading').disabled=!ok;$('rdHint').hidden=!!ok};
 function setSkip(skip,reason='',text=''){load();const d=get(sel);d.s=skip;d.r=reason;d.o=text;put(sel,d);render()}
 function askWhy(){
  const v=get(sel);
@@ -488,7 +598,7 @@ function askWhy(){
 }
 function cover(v){
  $('card').classList.toggle('off',v.s);$('cover').hidden=!v.s;$('skip').hidden=v.s;
- [...$('card').querySelectorAll('#acts button,#types button')].forEach(b=>{if(v.s)b.disabled=true});
+ [...$('card').querySelectorAll('#acts button')].forEach(b=>{if(v.s)b.disabled=true});
  if(!v.s)return;
  const [,name,icon]=REASONS.find(x=>x[0]===v.r)||REASONS[3];
  $('cover').innerHTML=icon+'<b></b><span class="hint">Day skipped</span><div class="row"><button id="why2"></button><button id="unskip">Undo skip</button></div>';
@@ -497,26 +607,8 @@ function cover(v){
  $('why2').onclick=askWhy;$('unskip').onclick=()=>setSkip(false);
 }
 let draft='',armed='';
-function distances(v){
- const picked=v.a.includes('full')?TYPES.filter(t=>v.t.includes(t[0])):[];
- $('dist').replaceChildren(...picked.map(([id,name])=>{
-  const l=document.createElement('label'),i=document.createElement('input');
-  l.textContent=name+' miles';i.inputMode='decimal';i.value=v.m[id]||'';
-  i.onchange=()=>{load();const d=get(sel),n=parseFloat(i.value.replace(',','.'));n>0?d.m[id]=n:delete d.m[id];put(sel,d);stats()};
-  l.append(i);return l;
- }));
- if(picked.some(t=>t[0]==='swim')&&v.m.laps){const p=document.createElement('p');p.textContent=v.m.laps+' laps';$('dist').append(p)}
-}
 const F=['sys','dia','pul','ctx','tm'];
 function extras(v,future){
- $('types').hidden=!v.a.includes('full');
- $('types').replaceChildren(...TYPES.map(([id,name,icon])=>{
-  const b=document.createElement('button');
-  b.setAttribute('aria-pressed',v.t.includes(id));b.innerHTML=icon+name;
-  b.onclick=()=>{load();const d=get(sel);d.t=d.t.includes(id)?d.t.filter(x=>x!==id):[...d.t,id];put(sel,d);render()};
-  return b;
- }));
- if(draft!==sel){draft=sel;F.forEach(i=>$(i).value='');$('vmsg').textContent='';if(sel===key(today))$('tm').value=new Date().toTimeString().slice(0,5)}
  $('readings').replaceChildren(...v.v.map(r=>{
   const row=document.createElement('div'),t=document.createElement('span'),x=document.createElement('button');
   row.className='reading';
@@ -525,8 +617,7 @@ function extras(v,future){
   x.onclick=()=>{if(armed!==r.id){armed=r.id;render();return}load();const d=get(sel);d.v=d.v.filter(y=>y.id!==r.id);put(sel,d);render()};
   row.append(t,x);return row;
  }));
- $('addReading').disabled=future;
- $('pick').style.display=read('dbb-url')?'':'none';
+ $('vopen').disabled=future;$('vopenText').textContent=sel===key(today)?"Today's reading":'Add reading';
 }
 const time12=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return`${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
 function addReading(){
@@ -535,7 +626,7 @@ function addReading(){
  if(!((bp||noBp)&&(hr||noHr)&&(bp||hr))){$('vmsg').textContent='Check the numbers. Pressure needs both SYS and DIA.';return}
  load();const d=get(sel);
  d.v.push({id:sel+'_'+Date.now(),tm:time12($('tm').value),sys:bp?sys:'',dia:bp?dia:'',pul:hr?pul:'',c:$('ctx').value.trim()});
- put(sel,d);draft='';render();$('vmsg').textContent='Saved.';
+ put(sel,d);$('rd').close();render();
 }
 
 // Google Sheet connection
@@ -590,7 +681,7 @@ async function readPhoto(file){
   const j=await call({action:'read',image:c.toDataURL('image/jpeg',.85).split(',')[1]});
   if(forDay!==sel)return;
   $('sys').value=j.sys||'';$('dia').value=j.dia||'';$('pul').value=j.pul||'';
-  $('vmsg').textContent='Check these against the monitor, then tap Save reading.';
+  rdReady();$('vmsg').textContent='Check these against the monitor, then tap Save reading.';
  }catch(e){$('vmsg').textContent="Couldn't read it: "+e.message+'. Type the numbers instead.'}
 }
 
@@ -606,11 +697,10 @@ function render(){
  $('todayChip').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM8 3v4M16 3v4"/><text x="12" y="17.300" text-anchor="middle" font-size="9.500" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system,system-ui,sans-serif">${today.getDate()}</text></svg>`;
  if(day){
   extras(v,future);
-  distances(v);
 
   $('range').textContent=(sel===key(today)?'Today, ':fmt(s,{weekday:'short'})+', ')+fmt(s,o);
   $('newer').disabled=false;
-  $('acts').replaceChildren(...ACTS.map(([id,name,icon])=>{
+  $('acts').replaceChildren(...ACTS.slice(0,2).map(([id,name,icon])=>{
    const b=document.createElement('button');
    b.className='act';b.style.setProperty('--c',`var(--${id})`);b.disabled=future;
    b.setAttribute('aria-pressed',v.a.includes(id));b.innerHTML=icon+`<span>${name}</span>`;
@@ -618,7 +708,7 @@ function render(){
    if(v.a.includes(id)&&(stars[sel]||[]).includes(cat))b.insertAdjacentHTML('beforeend',`<span class="badge" role="img" aria-label="7th day of a streak">${STAR}</span>`);
    b.onclick=()=>{load();const d=get(sel);d.a=d.a.includes(id)?d.a.filter(x=>x!==id):[...d.a,id];put(sel,d);render()};
    return b;
-  }));
+  }),wkTile(v,future,stars));
   if($('note').value!==v.n)$('note').value=v.n;
  }else{
   const start=focus&&focus.start||add(monday(today),-21-28*page()),g=$('grid');
@@ -700,6 +790,9 @@ $('restore').onclick=()=>{
 };
 $('range').onclick=()=>{if(view==='day')goToday()};
 $('addReading').onclick=addReading;
+$('vopen').onclick=openRd;$('rdClose').onclick=()=>$('rd').close();
+['sys','dia','pul'].forEach(i=>$(i).addEventListener('input',rdReady));
+$('wkClose').onclick=()=>$('wk').close();$('wkSave').onclick=()=>saveWk(false);$('wkRemove').onclick=()=>saveWk(true);
 $('photo').onchange=e=>{readPhoto(e.target.files[0]);e.target.value=''};
 $('syncBtn').onclick=()=>{$('set').close();$('url').value=read('dbb-url')||'';$('smsg').textContent='';$('sdlg').showModal()};
 $('sclose').onclick=()=>{$('sdlg').close();render()};
